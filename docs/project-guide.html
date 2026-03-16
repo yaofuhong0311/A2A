@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent2Agent 工程指南</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242736;
+    --border: #2e3147;
+    --text: #e2e8f0;
+    --text-dim: #8892a4;
+    --accent: #7c6eff;
+    --green: #34d399;
+    --blue: #60a5fa;
+    --orange: #fb923c;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --pink: #f472b6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  nav {
+    width: 260px; min-height: 100vh; background: var(--surface);
+    border-right: 1px solid var(--border); padding: 1.5rem 1rem;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    flex-shrink: 0;
+  }
+  nav h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); margin-bottom: .75rem; padding: 0 .5rem; }
+  nav a {
+    display: flex; align-items: center; gap: .6rem; padding: .5rem .75rem;
+    border-radius: 6px; text-decoration: none; color: var(--text-dim);
+    font-size: .875rem; transition: all .15s; margin-bottom: 2px;
+  }
+  nav a:hover, nav a.active { background: var(--surface2); color: var(--text); }
+  nav .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  nav .sep { height: 1px; background: var(--border); margin: .75rem 0; }
+  .logo { font-size: 1.1rem; font-weight: 700; color: var(--accent); padding: .5rem .75rem 1.25rem; }
+
+  /* Main content */
+  main { flex: 1; max-width: 900px; padding: 2.5rem 2rem; overflow-x: hidden; }
+  section { margin-bottom: 4rem; scroll-margin-top: 2rem; }
+  h1 { font-size: 2rem; font-weight: 700; margin-bottom: .5rem; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--text-dim); font-size: 1rem; margin-bottom: 2rem; }
+  h2 { font-size: 1.4rem; font-weight: 600; margin-bottom: 1rem; display: flex; align-items: center; gap: .6rem; }
+  h3 { font-size: 1rem; font-weight: 600; color: var(--text-dim); margin-bottom: .5rem; text-transform: uppercase; letter-spacing: .05em; font-size: .8rem; }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1.25rem;
+  }
+  .card-title { font-weight: 600; margin-bottom: .4rem; display: flex; align-items: center; gap: .5rem; font-size: .95rem; }
+  .card p { font-size: .85rem; color: var(--text-dim); line-height: 1.6; }
+  .badge {
+    display: inline-block; padding: .15rem .5rem; border-radius: 999px;
+    font-size: .7rem; font-weight: 600; letter-spacing: .03em;
+  }
+  .badge-purple { background: #3b2f7a; color: #a78bfa; }
+  .badge-blue { background: #1e3a5f; color: #93c5fd; }
+  .badge-green { background: #14432a; color: #6ee7b7; }
+  .badge-orange { background: #4a2c13; color: #fdba74; }
+  .badge-gray { background: #2a2d3a; color: #94a3b8; }
+  .badge-pink { background: #4a1942; color: #f9a8d4; }
+
+  /* Code blocks */
+  .code-block {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 8px;
+    overflow: hidden; margin: 1rem 0;
+  }
+  .code-header {
+    background: var(--surface2); padding: .5rem 1rem;
+    font-size: .75rem; color: var(--text-dim); display: flex; align-items: center; gap: .5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .code-header .file { color: var(--blue); font-family: monospace; }
+  pre {
+    padding: 1rem 1.25rem; overflow-x: auto; font-size: .82rem;
+    line-height: 1.7; font-family: 'Fira Code', 'Cascadia Code', monospace;
+  }
+  .c-keyword { color: #ff7b72; }
+  .c-string { color: #a5d6ff; }
+  .c-comment { color: #8b949e; font-style: italic; }
+  .c-func { color: #d2a8ff; }
+  .c-class { color: #ffa657; }
+  .c-var { color: #79c0ff; }
+  .c-num { color: #79c0ff; }
+
+  /* Flow diagram */
+  .flow {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 2rem; margin: 1rem 0;
+  }
+  .flow-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
+  .flow-node {
+    padding: .4rem .9rem; border-radius: 6px; font-size: .85rem;
+    font-weight: 500; border: 1px solid;
+  }
+  .flow-arrow { color: var(--text-dim); font-size: 1.1rem; }
+  .flow-label { font-size: .75rem; color: var(--text-dim); white-space: nowrap; }
+
+  /* Step list */
+  .steps { counter-reset: step; }
+  .step {
+    display: flex; gap: 1rem; margin-bottom: 1.25rem;
+    counter-increment: step;
+  }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
+    color: white; font-size: .8rem; font-weight: 700; display: flex;
+    align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;
+  }
+  .step-content h4 { font-size: .9rem; font-weight: 600; margin-bottom: .25rem; }
+  .step-content p { font-size: .85rem; color: var(--text-dim); line-height: 1.6; }
+
+  /* Mermaid */
+  .mermaid-wrap {
+    background: white; border-radius: 10px; padding: 1.5rem;
+    margin: 1rem 0; overflow-x: auto;
+  }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .875rem; }
+  th { text-align: left; padding: .6rem 1rem; background: var(--surface2); color: var(--text-dim); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+  td { padding: .6rem 1rem; border-top: 1px solid var(--border); }
+  td code { background: var(--surface2); padding: .1rem .4rem; border-radius: 4px; font-size: .8rem; font-family: monospace; }
+
+  /* Callout */
+  .callout {
+    border-left: 3px solid; padding: .75rem 1rem; border-radius: 0 6px 6px 0;
+    margin: 1rem 0; font-size: .875rem; line-height: 1.6;
+  }
+  .callout-blue { border-color: var(--blue); background: #1e3a5f22; }
+  .callout-green { border-color: var(--green); background: #14432a22; }
+  .callout-orange { border-color: var(--orange); background: #4a2c1322; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">🤖 Agent2Agent</div>
+  <h2>快速导航</h2>
+  <a href="#overview" class="active"><span class="dot" style="background:#7c6eff"></span>工程概览</a>
+  <a href="#a2a-protocol"><span class="dot" style="background:#60a5fa"></span>A2A 协议</a>
+  <div class="sep"></div>
+  <h2>四个 Agent</h2>
+  <a href="#registry"><span class="dot" style="background:#fbbf24"></span>Registry</a>
+  <a href="#code-reader"><span class="dot" style="background:#34d399"></span>CodeReader</a>
+  <a href="#analyst"><span class="dot" style="background:#60a5fa"></span>Analyst</a>
+  <a href="#diagrammer"><span class="dot" style="background:#f472b6"></span>Diagrammer</a>
+  <div class="sep"></div>
+  <h2>协调层</h2>
+  <a href="#orchestrator"><span class="dot" style="background:#fb923c"></span>Orchestrator</a>
+  <a href="#common"><span class="dot" style="background:#94a3b8"></span>Common 工具</a>
+  <div class="sep"></div>
+  <h2>入口</h2>
+  <a href="#app"><span class="dot" style="background:#a78bfa"></span>app.py (Streamlit)</a>
+  <a href="#start"><span class="dot" style="background:#f87171"></span>start_all.py</a>
+  <div class="sep"></div>
+  <a href="#dataflow"><span class="dot" style="background:#7c6eff"></span>完整数据流</a>
+</nav>
+
+<main>
+
+<!-- ── OVERVIEW ── -->
+<section id="overview">
+  <h1>工程概览 <span>Agent2Agent</span></h1>
+  <p class="subtitle">基于 A2A 协议的多 Agent 代码理解助手，用户输入项目路径，多个 Agent 协作完成分析 + 架构图生成</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title"><span style="color:#fbbf24">🗂</span> Registry Agent <span class="badge badge-gray">port 5010</span></div>
+      <p>Agent 注册中心。管理所有 Agent 的能力描述（AgentCard），根据请求匹配合适的 Agent。</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span style="color:#34d399">📂</span> CodeReader Agent <span class="badge badge-green">port 5001</span></div>
+      <p>代码阅读专家。<strong>不调用 LLM</strong>，直接操作文件系统：读目录结构、读文件、grep 搜索、追踪调用链。</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span style="color:#60a5fa">🔍</span> Analyst Agent <span class="badge badge-blue">port 5002</span></div>
+      <p>架构分析师。接收任务后主动向 CodeReader 请求代码，调用 LLM 写分析报告，再向 Diagrammer 下单画图。</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span style="color:#f472b6">🎨</span> Diagrammer Agent <span class="badge badge-pink">port 5003</span></div>
+      <p>画图专家。接收架构分析文本，调用 LLM 生成 Mermaid 图表代码，支持打回修改。</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span style="color:#fb923c">🧭</span> Orchestrator</div>
+      <p>协调层。解析用户意图，按顺序调度各 Agent 并将中间结果传递下去，同时推送进度给 UI。</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span style="color:#a78bfa">🖥</span> Streamlit UI</div>
+      <p>聊天界面。左栏展示对话，右栏展示 A2A 通信路由，检测到 Mermaid 代码时直接渲染图表。</p>
+    </div>
+  </div>
+
+  <div class="mermaid-wrap">
+    <div class="mermaid">
+graph LR
+    User([用户输入]) --> App[Streamlit app.py]
+    App --> Coord[Orchestrator coordinator.py]
+    Coord --> Router[router.py 路由]
+    Router -->|有路径| Pipeline
+    Router -->|无路径| LLM[直接 LLM 回复]
+
+    subgraph Pipeline [多 Agent 流水线]
+      CR[CodeReader :5001]
+      AN[Analyst :5002]
+      DG[Diagrammer :5003]
+      CR -->|目录结构| AN
+      AN -->|分析文本| DG
+      DG -->|Mermaid 图| AN
+    end
+
+    Coord --> CR
+    Coord --> AN
+    Coord --> DG
+    Coord --> Result[返回报告 + 图表]
+    Result --> App
+    </div>
+  </div>
+</section>
+
+<!-- ── A2A PROTOCOL ── -->
+<section id="a2a-protocol">
+  <h2>⚡ A2A 协议是什么</h2>
+
+  <div class="callout callout-blue">
+    A2A (Agent-to-Agent) 是 Google 发布的开放协议，让不同厂商/团队的 Agent 能互相发现能力并协作。核心是 <strong>AgentCard</strong>（能力描述）+ <strong>JSON-RPC 消息传递</strong>。
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">每个 Agent 暴露两个端点</div>
+      <p><code style="color:#60a5fa">GET /.well-known/agent-card.json</code><br>
+      返回 AgentCard —— 描述这个 Agent 叫什么、能做什么（skills）<br><br>
+      <code style="color:#60a5fa">POST /</code><br>
+      JSON-RPC 接口，接收任务消息，返回结果</p>
+    </div>
+    <div class="card">
+      <div class="card-title">和 MCP 的区别</div>
+      <p><strong>MCP</strong>：Agent → Tool（单向，工具是被动的）<br><br>
+      <strong>A2A</strong>：Agent ↔ Agent（双向，对等，Agent 可以反问、打回）<br><br>
+      本项目的 Analyst ↔ Diagrammer 互相确认图表，这就是 MCP 做不到的。</p>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">agents/code_reader/server.py</span> — 构建一个 A2A Server 的完整模式</div>
+    <pre><span class="c-comment"># 1. 继承 AgentExecutor，实现 execute() 方法</span>
+<span class="c-keyword">class</span> <span class="c-class">CodeReaderExecutor</span>(AgentExecutor):
+    <span class="c-keyword">async def</span> <span class="c-func">execute</span>(self, context: RequestContext, event_queue: EventQueue):
+        raw = context.get_user_input()     <span class="c-comment"># 获取用户输入（字符串）</span>
+        result = self._dispatch(raw)        <span class="c-comment"># 处理业务逻辑</span>
+        <span class="c-keyword">await</span> event_queue.enqueue_event(     <span class="c-comment"># 发送结果</span>
+            new_agent_text_message(result)
+        )
+
+<span class="c-comment"># 2. 定义 AgentCard（能力描述）</span>
+agent_card = AgentCard(
+    name=<span class="c-string">"CodeReader"</span>,
+    url=<span class="c-string">"http://localhost:5001/"</span>,
+    skills=[AgentSkill(id=<span class="c-string">"read_file"</span>, name=<span class="c-string">"Read File"</span>, tags=[])],
+    defaultInputModes=[<span class="c-string">"text"</span>], defaultOutputModes=[<span class="c-string">"text"</span>],
+    capabilities=AgentCapabilities(streaming=<span class="c-keyword">False</span>),
+)
+
+<span class="c-comment"># 3. 用 A2AFastAPIApplication 包装，得到 FastAPI app</span>
+app = A2AFastAPIApplication(
+    agent_card=agent_card,
+    http_handler=DefaultRequestHandler(CodeReaderExecutor(), InMemoryTaskStore()),
+).build()
+
+<span class="c-comment"># 4. 用 uvicorn 启动</span>
+uvicorn.run(app, host=<span class="c-string">"0.0.0.0"</span>, port=<span class="c-num">5001</span>)</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">common/a2a_utils.py</span> — 调用其他 Agent 的客户端模式</div>
+    <pre><span class="c-keyword">async def</span> <span class="c-func">call_agent</span>(base_url: str, text: str) -> str:
+    <span class="c-keyword">async with</span> httpx.AsyncClient(timeout=<span class="c-num">180.0</span>) <span class="c-keyword">as</span> http:
+        <span class="c-comment"># 1. 读取对方的 AgentCard（能力描述）</span>
+        resolver = A2ACardResolver(httpx_client=http, base_url=base_url)
+        card = <span class="c-keyword">await</span> resolver.get_agent_card()
+
+        <span class="c-comment"># 2. 建立客户端连接</span>
+        client = A2AClient(httpx_client=http, agent_card=card)
+
+        <span class="c-comment"># 3. 发送消息</span>
+        request = SendMessageRequest(
+            id=str(uuid.uuid4()),
+            params=MessageSendParams(message=_make_message(text)),
+        )
+        response = <span class="c-keyword">await</span> client.send_message(request)
+        <span class="c-keyword">return</span> extract_text(response)  <span class="c-comment"># 提取返回文本</span></pre>
+  </div>
+</section>
+
+<!-- ── REGISTRY ── -->
+<section id="registry">
+  <h2><span style="color:#fbbf24">🗂</span> Registry Agent <span class="badge badge-gray">agents/registry/server.py</span></h2>
+
+  <p style="color:var(--text-dim);margin-bottom:1.25rem;line-height:1.6">Agent 发现中心。存储所有已知 Agent 的 URL 和能力描述，支持按能力关键词查找。<strong>当前是硬编码注册</strong>（真实生产中 Agent 启动时自动向 Registry 注册）。</p>
+
+  <table>
+    <tr><th>Skill</th><th>输入</th><th>输出</th></tr>
+    <tr><td><code>list</code></td><td>（无）</td><td>所有已注册 Agent 的 JSON 列表</td></tr>
+    <tr><td><code>find</code></td><td><code>{"action":"find","capability":"read"}</code></td><td>匹配到的 Agent 列表</td></tr>
+    <tr><td><code>get</code></td><td><code>{"action":"get","name":"CodeReader"}</code></td><td>指定 Agent 的详细信息</td></tr>
+  </table>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">agents/registry/server.py</span> — 核心数据结构</div>
+    <pre>KNOWN_AGENTS = {
+    <span class="c-string">"CodeReader"</span>: {
+        <span class="c-string">"url"</span>: <span class="c-string">"http://localhost:5001"</span>,
+        <span class="c-string">"skills"</span>: [<span class="c-string">"read_project_structure"</span>, <span class="c-string">"read_file"</span>, ...],
+    },
+    <span class="c-string">"Analyst"</span>: { <span class="c-string">"url"</span>: <span class="c-string">"http://localhost:5002"</span>, ... },
+    <span class="c-string">"Diagrammer"</span>: { <span class="c-string">"url"</span>: <span class="c-string">"http://localhost:5003"</span>, ... },
+}</pre>
+  </div>
+</section>
+
+<!-- ── CODE READER ── -->
+<section id="code-reader">
+  <h2><span style="color:#34d399">📂</span> CodeReader Agent <span class="badge badge-green">agents/code_reader/</span></h2>
+
+  <div class="callout callout-green">
+    <strong>关键特点：完全不用 LLM</strong>。所有操作都是真实的文件系统调用，速度快、结果准确。
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">agent.py — 纯 Python 逻辑</div>
+      <p>4 个函数，每个对应一个 skill：<br>
+      <code>read_project_structure()</code> 遍历目录树<br>
+      <code>read_file()</code> 读文件内容<br>
+      <code>search_code()</code> 全局 grep 搜索<br>
+      <code>trace_call_chain()</code> 追踪函数定义和调用点</p>
+    </div>
+    <div class="card">
+      <div class="card-title">server.py — A2A 包装层</div>
+      <p>把 agent.py 的函数包装成 A2A Server。<br><br>
+      消息格式：JSON 传 skill 名和参数<br>
+      <code>{"skill": "read_file", "params": {"path": "/foo/bar.py"}}</code></p>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">agents/code_reader/agent.py</span> — read_project_structure 实现</div>
+    <pre><span class="c-keyword">def</span> <span class="c-func">read_project_structure</span>(path: str, max_depth: int = <span class="c-num">3</span>) -> str:
+    root = Path(path)
+    lines = []
+    <span class="c-keyword">def</span> <span class="c-func">walk</span>(p, depth, prefix=<span class="c-string">""</span>):
+        <span class="c-keyword">if</span> depth > max_depth: <span class="c-keyword">return</span>
+        entries = sorted(p.iterdir(), key=<span class="c-keyword">lambda</span> x: (x.is_file(), x.name))
+        <span class="c-keyword">for</span> i, entry <span class="c-keyword">in</span> enumerate(entries):
+            <span class="c-comment"># 跳过 .git, __pycache__, venv 等</span>
+            <span class="c-keyword">if</span> entry.name.startswith(<span class="c-string">'.'</span>): <span class="c-keyword">continue</span>
+            connector = <span class="c-string">"└── "</span> <span class="c-keyword">if</span> i == len(entries)-<span class="c-num">1</span> <span class="c-keyword">else</span> <span class="c-string">"├── "</span>
+            lines.append(f<span class="c-string">"{prefix}{connector}{entry.name}"</span>)
+            <span class="c-keyword">if</span> entry.is_dir():
+                walk(entry, depth+<span class="c-num">1</span>, prefix + (<span class="c-string">"    "</span> <span class="c-keyword">if</span> i==len(entries)-<span class="c-num">1</span> <span class="c-keyword">else</span> <span class="c-string">"│   "</span>))
+    lines.append(str(root))
+    walk(root, <span class="c-num">1</span>)
+    <span class="c-keyword">return</span> <span class="c-string">"\n"</span>.join(lines)</pre>
+  </div>
+</section>
+
+<!-- ── ANALYST ── -->
+<section id="analyst">
+  <h2><span style="color:#60a5fa">🔍</span> Analyst Agent <span class="badge badge-blue">agents/analyst/</span></h2>
+
+  <p style="color:var(--text-dim);margin-bottom:1.25rem;line-height:1.6">最复杂的 Agent。它不仅回应请求，还会<strong>主动向其他 Agent 发起请求</strong>（CodeReader + Diagrammer）。这就是"Agent 互动"的核心体现。</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h4>收到任务 → 问 CodeReader 读目录结构</h4>
+        <p>调用 <code>call_agent_skill(CODE_READER_URL, "read_project_structure", path=...)</code>，通过 A2A 协议向 CodeReader 发请求。</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h4>如果有关注点 → 再问 CodeReader 搜索代码</h4>
+        <p>比如用户说"支付模块"，就追问 CodeReader 搜索 "payment" 关键词，获取具体代码行。</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h4>调用 LLM 写架构分析报告</h4>
+        <p>把收集到的目录结构和代码片段喂给 Claude，生成中文架构分析。Prompt 里明确禁止 LLM 输出工具调用 XML。</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h4>向 Diagrammer 发送分析结果，请求画图</h4>
+        <p>把分析文本通过 A2A 发给 Diagrammer，等待 Mermaid 图表返回。</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-content">
+        <h4>确认图表 → 如有问题打回 Diagrammer 修改</h4>
+        <p>让 LLM 对比分析文本和图表，如果说"需要修改"则重新向 Diagrammer 发请求（携带反馈）。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">agents/analyst/agent.py</span> — Agent 间 A2A 调用片段</div>
+    <pre><span class="c-comment"># Step 1: 向 CodeReader 请求目录结构（A2A 调用）</span>
+structure = <span class="c-keyword">await</span> call_agent_skill(
+    CODE_READER_URL, <span class="c-string">"read_project_structure"</span>,
+    path=project_path
+)
+
+<span class="c-comment"># Step 4: 向 Diagrammer 请求画图（A2A 调用）</span>
+diagram_request = json.dumps({
+    <span class="c-string">"skill"</span>: <span class="c-string">"draw_architecture"</span>,
+    <span class="c-string">"params"</span>: {<span class="c-string">"analysis"</span>: analysis, <span class="c-string">"focus"</span>: focus}
+})
+diagram = <span class="c-keyword">await</span> call_agent(DIAGRAMMER_URL, diagram_request)
+
+<span class="c-comment"># Step 5: 确认图表，如有问题打回</span>
+<span class="c-keyword">if</span> <span class="c-string">"修改"</span> <span class="c-keyword">in</span> confirmation:
+    diagram = <span class="c-keyword">await</span> call_agent(DIAGRAMMER_URL, revision_request)</pre>
+  </div>
+</section>
+
+<!-- ── DIAGRAMMER ── -->
+<section id="diagrammer">
+  <h2><span style="color:#f472b6">🎨</span> Diagrammer Agent <span class="badge badge-pink">agents/diagrammer/</span></h2>
+
+  <p style="color:var(--text-dim);margin-bottom:1.25rem;line-height:1.6">画图专家。接收架构分析文本，调用 LLM 生成 Mermaid 图表代码，用正则提取 <code>```mermaid...```</code> 代码块返回。支持接收 Analyst 的打回反馈重新画。</p>
+
+  <table>
+    <tr><th>Skill</th><th>描述</th><th>输出格式</th></tr>
+    <tr><td><code>draw_architecture</code></td><td>架构图，支持 revision_feedback 参数</td><td>Mermaid flowchart TD / graph LR</td></tr>
+    <tr><td><code>draw_sequence</code></td><td>时序图</td><td>Mermaid sequenceDiagram</td></tr>
+    <tr><td><code>draw_flowchart</code></td><td>流程图</td><td>Mermaid flowchart TD</td></tr>
+  </table>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">agents/diagrammer/agent.py</span> — 提取 Mermaid 代码块</div>
+    <pre>result = _call_llm(prompt)
+
+<span class="c-comment"># 用正则提取 ```mermaid...``` 块，避免 LLM 多余输出</span>
+match = re.search(<span class="c-string">r"```mermaid\s*(.*?)```"</span>, result, re.DOTALL)
+<span class="c-keyword">if</span> match:
+    <span class="c-keyword">return</span> f<span class="c-string">"```mermaid\n{match.group(1).strip()}\n```"</span>
+<span class="c-keyword">return</span> result  <span class="c-comment"># fallback：直接返回原文</span></pre>
+  </div>
+</section>
+
+<!-- ── ORCHESTRATOR ── -->
+<section id="orchestrator">
+  <h2><span style="color:#fb923c">🧭</span> Orchestrator <span class="badge badge-orange">orchestrator/</span></h2>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">router.py — 意图路由</div>
+      <p>基于<strong>关键词匹配</strong>（不调 LLM）决定走哪条路：<br><br>
+      · 没有路径 → 直接对话<br>
+      · 有路径 + 只读关键词 → 只调 CodeReader<br>
+      · 有路径 + 其他 → 完整分析流水线</p>
+    </div>
+    <div class="card">
+      <div class="card-title">coordinator.py — 流水线调度</div>
+      <p>按顺序调用各 Agent，每一步触发 <code>progress_callback</code> 推送进度给 Streamlit UI 实时显示。</p>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">orchestrator/coordinator.py</span> — 完整调度流程</div>
+    <pre><span class="c-keyword">async def</span> <span class="c-func">handle_user_request</span>(user_input, progress_callback=<span class="c-keyword">None</span>):
+    <span class="c-comment"># 1. 路由</span>
+    route = <span class="c-keyword">await</span> route_request(user_input)
+    <span class="c-keyword">if</span> route[<span class="c-string">"skill"</span>] == <span class="c-string">"chat"</span>:
+        <span class="c-keyword">return</span> direct_llm_response(user_input)  <span class="c-comment"># 直接回复</span>
+
+    <span class="c-comment"># 2. CodeReader → 读目录结构</span>
+    p(<span class="c-string">"📂 CodeReader Agent → 读取项目结构"</span>)
+    structure = <span class="c-keyword">await</span> call_agent_skill(CODE_READER_URL, <span class="c-string">"read_project_structure"</span>, ...)
+
+    <span class="c-comment"># 3. Analyst → LLM 分析</span>
+    p(<span class="c-string">"🔍 Analyst Agent → 分析架构（调用 LLM）"</span>)
+    analysis = llm_analyze(structure)
+
+    <span class="c-comment"># 4. Diagrammer → 生成图表</span>
+    p(<span class="c-string">"🎨 Diagrammer Agent → 生成 Mermaid 架构图"</span>)
+    diagram = <span class="c-keyword">await</span> call_agent(DIAGRAMMER_URL, diagram_request)
+
+    <span class="c-comment"># 5. Analyst → 确认图表</span>
+    p(<span class="c-string">"🔄 Analyst Agent → 确认图表准确性"</span>)
+    <span class="c-keyword">if</span> <span class="c-string">"修改"</span> <span class="c-keyword">in</span> confirmation:
+        diagram = <span class="c-keyword">await</span> call_agent(DIAGRAMMER_URL, revision_request)
+
+    <span class="c-keyword">return</span> final_report</pre>
+  </div>
+</section>
+
+<!-- ── COMMON ── -->
+<section id="common">
+  <h2><span style="color:#94a3b8">🔧</span> Common 工具层 <span class="badge badge-gray">common/</span></h2>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">config.py — 全局配置</div>
+      <p>所有 Agent 的端口号和 URL、LLM 模型名、API key 读取。<br><br>
+      改端口只需改这一个文件，所有 Agent 自动跟着变。</p>
+    </div>
+    <div class="card">
+      <div class="card-title">a2a_utils.py — A2A 客户端封装</div>
+      <p><code>call_agent(url, text)</code> — 发消息给任意 Agent，处理连接、认证、响应提取<br><br>
+      <code>call_agent_skill(url, skill, **params)</code> — 调用特定 skill，自动 JSON 序列化</p>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">common/config.py</span></div>
+    <pre>REGISTRY_PORT    = <span class="c-num">5010</span>   <span class="c-comment"># 5000 被 macOS Control Center 占用，改到 5010</span>
+CODE_READER_PORT = <span class="c-num">5001</span>
+ANALYST_PORT     = <span class="c-num">5002</span>
+DIAGRAMMER_PORT  = <span class="c-num">5003</span>
+
+REGISTRY_URL     = <span class="c-string">f"http://localhost:{REGISTRY_PORT}"</span>
+LLM_MODEL        = <span class="c-string">"claude-sonnet-4-6"</span></pre>
+  </div>
+</section>
+
+<!-- ── APP ── -->
+<section id="app">
+  <h2><span style="color:#a78bfa">🖥</span> Streamlit UI <span class="badge badge-purple">app.py</span></h2>
+
+  <p style="color:var(--text-dim);margin-bottom:1.25rem;line-height:1.6">基于 Streamlit 的聊天界面。左侧聊天区显示对话历史和实时进度，右侧 A2A 通信面板显示路由决策。检测到 Mermaid 代码时用 <code>st.components.v1.html()</code> 直接渲染图表，并提供 HTML 报告下载。</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">右侧 Agent 状态面板</div>
+      <p>启动时 sidebar 向每个 Agent 发 health check（<code>GET /.well-known/agent-card.json</code>），在线显示 ✅，离线显示 ❌。</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Mermaid 实时渲染</div>
+      <p>检测结果中的 <code>```mermaid</code> 块，用 <code>st.components.v1.html()</code> 嵌入 Mermaid.js 渲染。同时生成可分享的独立 HTML 文件。</p>
+    </div>
+    <div class="card">
+      <div class="card-title">进度实时推送</div>
+      <p><code>progress_callback</code> 每步触发一次 <code>st.empty()</code> 更新，用户能看到 Agent 间的每一次 A2A 调用。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── START ALL ── -->
+<section id="start">
+  <h2><span style="color:#f87171">🚀</span> start_all.py — 一键启动</h2>
+
+  <p style="color:var(--text-dim);margin-bottom:1.25rem;line-height:1.6">用 <code>subprocess.Popen</code> 把 4 个 Agent 作为子进程启动，然后轮询每个 Agent 的 <code>/.well-known/agent-card.json</code> 确认就绪。<code>Ctrl+C</code> 时统一 terminate 所有子进程。</p>
+
+  <div class="code-block">
+    <div class="code-header"><span class="file">start_all.py</span></div>
+    <pre>AGENTS = [
+    (<span class="c-string">"Registry"</span>,   <span class="c-string">"agents.registry.server:app"</span>,   <span class="c-num">5010</span>),
+    (<span class="c-string">"CodeReader"</span>, <span class="c-string">"agents.code_reader.server:app"</span>, <span class="c-num">5001</span>),
+    (<span class="c-string">"Analyst"</span>,    <span class="c-string">"agents.analyst.server:app"</span>,    <span class="c-num">5002</span>),
+    (<span class="c-string">"Diagrammer"</span>, <span class="c-string">"agents.diagrammer.server:app"</span>, <span class="c-num">5003</span>),
+]
+
+<span class="c-keyword">for</span> name, module, port <span class="c-keyword">in</span> AGENTS:
+    proc = subprocess.Popen(
+        [sys.executable, <span class="c-string">"-m"</span>, <span class="c-string">"uvicorn"</span>, module, <span class="c-string">"--port"</span>, str(port)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    processes.append(proc)</pre>
+  </div>
+</section>
+
+<!-- ── DATA FLOW ── -->
+<section id="dataflow">
+  <h2>🔄 完整数据流（一次分析请求）</h2>
+
+  <div class="flow">
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#a78bfa;color:#a78bfa">用户输入</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-node" style="border-color:#fb923c;color:#fb923c">router.py</div>
+      <span class="flow-label">提取路径，判断意图</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#fb923c;color:#fb923c">coordinator.py</div>
+      <span class="flow-arrow">→ A2A →</span>
+      <div class="flow-node" style="border-color:#34d399;color:#34d399">CodeReader :5001</div>
+      <span class="flow-label">read_project_structure(path)</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#34d399;color:#34d399">CodeReader</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-node" style="border-color:#fb923c;color:#fb923c">coordinator</div>
+      <span class="flow-label">返回目录树（纯文件系统，无 LLM）</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#fb923c;color:#fb923c">coordinator</div>
+      <span class="flow-arrow">→ LLM →</span>
+      <div class="flow-node" style="border-color:#60a5fa;color:#60a5fa">Analyst 分析</div>
+      <span class="flow-label">claude-sonnet-4-6 生成架构报告</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#fb923c;color:#fb923c">coordinator</div>
+      <span class="flow-arrow">→ A2A →</span>
+      <div class="flow-node" style="border-color:#f472b6;color:#f472b6">Diagrammer :5003</div>
+      <span class="flow-label">draw_architecture(analysis)</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#f472b6;color:#f472b6">Diagrammer</div>
+      <span class="flow-arrow">→ LLM →</span>
+      <div class="flow-node" style="border-color:#f472b6;color:#f472b6">Diagrammer</div>
+      <span class="flow-label">生成 Mermaid 代码块</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#60a5fa;color:#60a5fa">Analyst 确认</div>
+      <span class="flow-arrow">→ LLM →</span>
+      <div class="flow-node" style="border-color:#34d399;color:#34d399">确认 / 打回修改</div>
+      <span class="flow-label">如打回：重发 Diagrammer</span>
+    </div>
+    <div class="flow-row">
+      <div class="flow-node" style="border-color:#a78bfa;color:#a78bfa">app.py</div>
+      <span class="flow-arrow">←</span>
+      <div class="flow-node" style="border-color:#fb923c;color:#fb923c">最终报告 + Mermaid 图</div>
+      <span class="flow-label">渲染 + 提供 HTML 下载</span>
+    </div>
+  </div>
+
+  <div class="callout callout-orange">
+    <strong>LLM 调用发生在哪里？</strong><br>
+    CodeReader → <strong>不调 LLM</strong>（纯文件系统）<br>
+    Analyst 分析 → <strong>1次 LLM</strong>（写架构报告）<br>
+    Diagrammer → <strong>1次 LLM</strong>（生成 Mermaid）<br>
+    Analyst 确认 → <strong>1次 LLM</strong>（判断图表是否准确）<br>
+    总计：<strong>3次 LLM 调用</strong>，这就是为什么一次分析需要 60-90 秒
+  </div>
+</section>
+
+</main>
+
+<script>
+mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+
+// Active nav link on scroll
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('nav a');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navLinks.forEach(a => a.classList.remove('active'));
+      const active = document.querySelector(`nav a[href="#${e.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>

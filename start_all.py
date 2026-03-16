@@ -35,7 +35,7 @@ def wait_for_agent(name: str, url: str, timeout: int = 15) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            r = httpx.get(f"{url}/.well-known/agent.json", timeout=1.0)
+            r = httpx.get(f"{url}/.well-known/agent-card.json", timeout=1.0)
             if r.status_code == 200:
                 return True
         except Exception:

@@ -1,9 +1,34 @@
+# 环境变量（含密钥，绝不提交）
 .env
+
+# Python
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
+.Python
 .pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 生成产物
 output/solution/
 output/docs/
 output/report.html
 output/graph_structure.png
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# ruflo
+.swarm/

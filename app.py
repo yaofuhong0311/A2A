@@ -32,7 +32,7 @@ with st.sidebar:
     }
     for name, url in AGENT_URLS.items():
         try:
-            r = httpx.get(f"{url}/.well-known/agent.json", timeout=1.0)
+            r = httpx.get(f"{url}/.well-known/agent-card.json", timeout=1.0)
             st.success(f"✅ {name}")
         except Exception:
             st.error(f"❌ {name} (offline)")
@@ -82,15 +82,78 @@ with col1:
                 log_lines.append(step)
                 log_container.markdown("\n".join(log_lines))
 
-            with st.spinner("Agents working..."):
+            with st.spinner("Agents working... (may take 1-2 minutes for full analysis)"):
                 from orchestrator.coordinator import handle_user_request
                 try:
-                    result = asyncio.run(handle_user_request(prompt, progress_callback=progress))
+                    result = asyncio.run(asyncio.wait_for(
+                        handle_user_request(prompt, progress_callback=progress),
+                        timeout=300.0
+                    ))
                 except Exception as e:
                     result = f"❌ Error: {e}\n\nMake sure all agents are running: `python start_all.py`"
 
             log_container.empty()
             st.markdown(result)
+
+            # ── 渲染 Mermaid 图表 + 生成可分享 HTML ──────────
+            import re
+            mermaid_match = re.search(r"```mermaid\s*(.*?)```", result, re.DOTALL)
+            if mermaid_match:
+                mermaid_code = mermaid_match.group(1).strip()
+
+                # 在 Streamlit 里直接渲染
+                st.subheader("架构图预览")
+                html_embed = f"""
+<div id="mermaid-diagram" style="background:white;padding:20px;border-radius:8px;">
+  <pre class="mermaid">{mermaid_code}</pre>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({{startOnLoad:true, theme:'default'}});</script>
+"""
+                st.components.v1.html(html_embed, height=500, scrolling=True)
+
+                # 生成可分享的独立 HTML 文件
+                import pathlib, html as html_lib
+                report_title = prompt[:50]
+                standalone_html = f"""<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>架构图 - {html_lib.escape(report_title)}</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<style>
+  body{{font-family:system-ui,sans-serif;max-width:1200px;margin:0 auto;padding:2rem;background:#f8f9fa}}
+  h1{{color:#1a1a2e}}
+  .diagram{{background:white;padding:2rem;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.1);margin:1rem 0}}
+  .report{{background:white;padding:2rem;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.1);white-space:pre-wrap;font-size:.9rem}}
+</style>
+</head>
+<body>
+<h1>架构报告</h1>
+<p style="color:#666">{html_lib.escape(prompt)}</p>
+<div class="diagram">
+  <h2>架构图</h2>
+  <div class="mermaid">{html_lib.escape(mermaid_code)}</div>
+</div>
+<div class="report">
+  <h2>分析报告</h2>
+  {html_lib.escape(result)}
+</div>
+<script>mermaid.initialize({{startOnLoad:true,theme:'default'}});</script>
+</body>
+</html>"""
+                output_path = pathlib.Path("output/report.html")
+                output_path.parent.mkdir(exist_ok=True)
+                output_path.write_text(standalone_html, encoding="utf-8")
+
+                st.download_button(
+                    label="📥 下载 HTML 报告",
+                    data=standalone_html,
+                    file_name="architecture_report.html",
+                    mime="text/html",
+                )
+                st.caption(f"已保存到 `output/report.html`")
+
             st.session_state.messages.append({"role": "assistant", "content": result})
 
 with col2:

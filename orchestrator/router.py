@@ -11,27 +11,29 @@ async def route_request(user_input: str) -> dict:
     Determine which agents to involve and build the task plan.
     Returns: {"agents": [...], "primary_agent": "...", "skill": "...", "params": {...}}
     """
+    import re
     lower = user_input.lower()
 
-    # Simple keyword-based routing (no LLM overhead for routing)
-    if any(kw in lower for kw in ["架构", "分析", "architecture", "analyze", "模块", "module"]):
-        # Extract project path if mentioned
-        import re
-        path_match = re.search(r"(/[^\s]+)", user_input)
-        project_path = path_match.group(1) if path_match else "."
-        focus_match = re.search(r"(支付|payment|auth|user|订单|order|api)", lower)
-        focus = focus_match.group(1) if focus_match else ""
+    # If no file path mentioned, don't trigger agent pipeline
+    path_match = re.search(r"(/[^\s]+)", user_input)
+    if not path_match:
         return {
-            "agents": ["CodeReader", "Analyst", "Diagrammer"],
-            "primary_agent": "Analyst",
-            "skill": "analyze_architecture",
-            "params": {"project_path": project_path, "focus": focus},
-            "url": ANALYST_URL,
+            "agents": [],
+            "primary_agent": None,
+            "skill": "chat",
+            "params": {"message": user_input},
+            "url": None,
         }
-    elif any(kw in lower for kw in ["读", "read", "文件", "file", "目录", "structure", "代码", "code"]):
-        import re
-        path_match = re.search(r"(/[^\s]+)", user_input)
-        project_path = path_match.group(1) if path_match else "."
+
+    project_path = path_match.group(1)
+    focus_match = re.search(r"(支付|payment|auth|user|订单|order|api)", lower)
+    focus = focus_match.group(1) if focus_match else ""
+
+    # Only route to CodeReader alone if explicitly asking to just "read/list" without analysis
+    read_only = any(kw in lower for kw in ["read", "list", "只读", "只看", "show me"])
+    analyze_intent = any(kw in lower for kw in ["分析", "analyze", "架构", "architecture", "画", "图", "diagram", "流程"])
+
+    if read_only and not analyze_intent:
         return {
             "agents": ["CodeReader"],
             "primary_agent": "CodeReader",
@@ -39,18 +41,15 @@ async def route_request(user_input: str) -> dict:
             "params": {"path": project_path},
             "url": CODE_READER_URL,
         }
-    else:
-        # Default: full analysis
-        import re
-        path_match = re.search(r"(/[^\s]+)", user_input)
-        project_path = path_match.group(1) if path_match else "."
-        return {
-            "agents": ["CodeReader", "Analyst", "Diagrammer"],
-            "primary_agent": "Analyst",
-            "skill": "analyze_architecture",
-            "params": {"project_path": project_path, "focus": ""},
-            "url": ANALYST_URL,
-        }
+
+    # Default: full analysis + diagram
+    return {
+        "agents": ["CodeReader", "Analyst", "Diagrammer"],
+        "primary_agent": "Analyst",
+        "skill": "analyze_architecture",
+        "params": {"project_path": project_path, "focus": focus},
+        "url": ANALYST_URL,
+    }
 
 
 async def execute_task(route: dict) -> str:

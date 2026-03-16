@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Agent ports
-REGISTRY_PORT = 5000
+REGISTRY_PORT = 5010
 CODE_READER_PORT = 5001
 ANALYST_PORT = 5002
 DIAGRAMMER_PORT = 5003

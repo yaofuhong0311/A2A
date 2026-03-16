@@ -20,10 +20,10 @@ def _make_message(text: str) -> Message:
 
 async def call_agent(base_url: str, text: str) -> str:
     """Send a message to an A2A agent and return the response text."""
-    async with httpx.AsyncClient(timeout=60.0) as http:
-        resolver = A2ACardResolver(http_client=http, base_url=base_url)
+    async with httpx.AsyncClient(timeout=180.0) as http:
+        resolver = A2ACardResolver(httpx_client=http, base_url=base_url)
         card = await resolver.get_agent_card()
-        client = A2AClient(http_client=http, agent_card=card)
+        client = A2AClient(httpx_client=http, agent_card=card)
 
         request = SendMessageRequest(
             id=str(uuid.uuid4()),

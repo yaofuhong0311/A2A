@@ -25,26 +25,24 @@ def _call_llm(prompt: str) -> str:
 
 def draw_architecture(analysis: str, project_path: str = "", focus: str = "", revision_feedback: str = "") -> str:
     """Generate a Mermaid architecture diagram."""
-    revision_note = f"\n\nPrevious diagram was rejected. Feedback: {revision_feedback}\nPlease fix these issues." if revision_feedback else ""
+    revision_note = f"\n\n上一版被打回，反馈：{revision_feedback}\n请根据反馈修正。" if revision_feedback else ""
 
-    prompt = f"""You are a diagram expert. Create a Mermaid architecture diagram based on this analysis.
+    prompt = f"""你是一位图表专家。根据以下架构分析生成 Mermaid 架构图。
 
-Project: {project_path}
-Focus: {focus if focus else "general"}
+项目：{project_path}
+关注：{focus if focus else "整体"}
 
-Analysis:
+分析：
 {analysis[:2000]}
 {revision_note}
 
-Output ONLY a valid Mermaid diagram block. Use flowchart TD or graph LR.
-Example format:
+只输出 Mermaid 代码块，不要其他内容。使用 flowchart TD 或 graph LR。
 ```mermaid
 graph LR
-    A[Module A] --> B[Module B]
-    B --> C[(Database)]
+    A[模块A] --> B[模块B]
 ```
 
-Generate the diagram now:"""
+现在生成："""
 
     result = _call_llm(prompt)
 
