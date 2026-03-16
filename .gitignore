@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+output/solution/
+output/docs/
+output/report.html
+output/graph_structure.png
