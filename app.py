@@ -1,124 +1,119 @@
 # app.py
-import os
+"""Streamlit UI for A2A Agent Marketplace — Code Understanding Assistant."""
+import asyncio
 import streamlit as st
 from dotenv import load_dotenv
-import anthropic
 
 load_dotenv()
 
-from agents.route_agent import classify
-from graph import build_graph
-
-# ── Page config ──────────────────────────────────────────────
-st.set_page_config(page_title="Multi-Agent Chat", page_icon="🤖", layout="centered")
-st.title("🤖 Multi-Agent Chat")
-
-# ── Anthropic client for direct streaming ────────────────────
-client = anthropic.Anthropic(
-    api_key=os.getenv("ANTHROPIC_API_KEY"),
-    base_url=os.getenv("ANTHROPIC_BASE_URL"),
+st.set_page_config(
+    page_title="A2A Agent Marketplace",
+    page_icon="🤖",
+    layout="wide",
 )
 
-# ── Session state ─────────────────────────────────────────────
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+st.title("🤖 A2A Agent Marketplace")
+st.caption("Multi-agent code understanding powered by A2A protocol")
 
-# ── Render chat history ───────────────────────────────────────
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+# ── Sidebar: Agent status ─────────────────────────────────────
+with st.sidebar:
+    st.header("Agent Status")
+    st.info("Start agents with:\n```\npython start_all.py\n```")
 
-# ── Chat input ────────────────────────────────────────────────
-if prompt := st.chat_input("Ask anything or describe a coding task..."):
-    # Show user message
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
+    import httpx
+    from common.config import (
+        REGISTRY_URL, CODE_READER_URL, ANALYST_URL, DIAGRAMMER_URL
+    )
+    AGENT_URLS = {
+        "Registry": REGISTRY_URL,
+        "CodeReader": CODE_READER_URL,
+        "Analyst": ANALYST_URL,
+        "Diagrammer": DIAGRAMMER_URL,
+    }
+    for name, url in AGENT_URLS.items():
+        try:
+            r = httpx.get(f"{url}/.well-known/agent.json", timeout=1.0)
+            st.success(f"✅ {name}")
+        except Exception:
+            st.error(f"❌ {name} (offline)")
 
-    # Route the message
-    intent = classify(prompt)
+    st.divider()
+    st.subheader("Example requests")
+    examples = [
+        "帮我分析 /Users/yaofuhong/coding/cip_backend 的支付模块架构",
+        "分析 /Users/yaofuhong/coding/agent2agent 的整体架构",
+        "读取 /Users/yaofuhong/coding/agent2agent 的目录结构",
+    ]
+    for ex in examples:
+        if st.button(ex[:40] + "...", key=ex):
+            st.session_state["prefill"] = ex
 
-    with st.chat_message("assistant"):
-        if intent == "chat":
-            # ── Direct streaming chat ────────────────────────
-            def stream_response():
-                with client.messages.stream(
-                    model="claude-sonnet-4-6",
-                    max_tokens=2048,
-                    messages=[
-                        {"role": m["role"], "content": m["content"]}
-                        for m in st.session_state.messages
-                    ],
-                ) as stream:
-                    for text in stream.text_stream:
-                        yield text
+# ── Main chat area ────────────────────────────────────────────
+col1, col2 = st.columns([3, 2])
 
-            full_response = st.write_stream(stream_response())
-            st.session_state.messages.append(
-                {"role": "assistant", "content": full_response}
-            )
+with col1:
+    st.subheader("Chat")
 
-        else:
-            # ── Multi-agent pipeline with progress ───────────
-            graph = build_graph()
-            initial_state = {
-                "requirement": prompt,
-                "plan": "",
-                "code": "",
-                "test_result": "",
-                "test_passed": False,
-                "retry_count": 0,
-                "max_retries": 3,
-                "error_message": "",
-                "docs": "",
-                "execution_log": [],
-                "service_process": None,
-            }
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
 
-            NODE_LABELS = {
-                "plan_node": "📋 Analyzing requirement",
-                "code_node": "💻 Writing code",
-                "start_service_node": "🚀 Starting service",
-                "test_node": "🧪 Running tests",
-                "stop_service_node": "🛑 Stopping service",
-                "fan_out_node": "⚡ Finalizing",
-                "doc_node": "📝 Writing documentation",
-                "visualize_node": "📊 Generating report",
-                "merge_node": "✅ Wrapping up",
-            }
+    # Render history
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
 
-            completed_nodes = []
-            final_state = initial_state
+    # Input (with prefill support from sidebar buttons)
+    prefill = st.session_state.pop("prefill", "")
+    prompt = st.chat_input("描述你想分析的项目或模块...", key="chat_input")
+    if not prompt and prefill:
+        prompt = prefill
 
-            with st.status("🤖 Running agent pipeline...", expanded=True) as status:
-                for event in graph.stream(initial_state, stream_mode="updates"):
-                    for node_name, state_update in event.items():
-                        label = NODE_LABELS.get(node_name, node_name)
-                        completed_nodes.append(label)
-                        st.write(f"✅ {label}")
-                        # Merge state updates to track final result
-                        if isinstance(state_update, dict):
-                            final_state = {**final_state, **state_update}
+    if prompt:
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
 
-                if final_state.get("test_passed"):
-                    status.update(label="✅ Pipeline complete!", state="complete")
-                else:
-                    status.update(label="❌ Pipeline failed", state="error")
+        with st.chat_message("assistant"):
+            # Show A2A communication log in real-time
+            log_container = st.empty()
+            log_lines = []
 
-            # Summary message
-            if final_state.get("test_passed"):
-                summary = (
-                    "✅ **Done! Tests passed.**\n\n"
-                    "- 📁 `output/solution/` — generated code\n"
-                    "- 📄 `output/docs/README.md` — documentation\n"
-                    "- 📊 `output/report.html` — execution report"
-                )
-            else:
-                retries = final_state.get("retry_count", 0)
-                summary = (
-                    f"❌ **Failed after {retries} retries.**\n\n"
-                    "Check `output/report.html` for details."
-                )
+            def progress(step: str):
+                log_lines.append(step)
+                log_container.markdown("\n".join(log_lines))
 
-            st.markdown(summary)
-            st.session_state.messages.append({"role": "assistant", "content": summary})
+            with st.spinner("Agents working..."):
+                from orchestrator.coordinator import handle_user_request
+                try:
+                    result = asyncio.run(handle_user_request(prompt, progress_callback=progress))
+                except Exception as e:
+                    result = f"❌ Error: {e}\n\nMake sure all agents are running: `python start_all.py`"
+
+            log_container.empty()
+            st.markdown(result)
+            st.session_state.messages.append({"role": "assistant", "content": result})
+
+with col2:
+    st.subheader("A2A Communication Log")
+    st.info(
+        "When you submit a request, you'll see the agent-to-agent "
+        "communication here:\n\n"
+        "1. Orchestrator → Registry (discover agents)\n"
+        "2. Analyst → CodeReader (read structure)\n"
+        "3. Analyst → CodeReader (read files)\n"
+        "4. Analyst → Diagrammer (generate diagram)\n"
+        "5. Analyst → Diagrammer (confirm/revise)\n"
+    )
+    st.divider()
+    if st.session_state.get("messages"):
+        last_user = next(
+            (m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user"),
+            None
+        )
+        if last_user:
+            from orchestrator.router import route_request
+            try:
+                route = asyncio.run(route_request(last_user))
+                st.json(route)
+            except Exception:
+                pass
