@@ -6,15 +6,27 @@ import httpx
 from a2a.client import A2AClient, A2ACardResolver
 from a2a.types import (
     SendMessageRequest, MessageSendParams,
-    Message, TextPart, Role,
+    Message, TextPart, Task,
+    SendMessageSuccessResponse,
+    Role,
 )
 
 
 def _make_message(text: str) -> Message:
+    from a2a.types import TextPart as TP
     return Message(
         messageId=str(uuid.uuid4()),
         role=Role.user,
-        parts=[TextPart(text=text)],
+        parts=[TP(text=text)],
+    )
+
+
+def _text_from_message(msg: Message) -> str:
+    """Extract plain text from a Message's parts."""
+    return " ".join(
+        part.root.text
+        for part in msg.parts
+        if isinstance(part.root, TextPart)
     )
 
 
@@ -31,23 +43,14 @@ async def call_agent(base_url: str, text: str) -> str:
         )
         response = await client.send_message(request)
 
-        # Extract text from response
         try:
-            result = response.root
-            if hasattr(result, 'result'):
-                res = result.result
-                if hasattr(res, 'parts'):
-                    return " ".join(
-                        p.root.text for p in res.parts
-                        if hasattr(p, 'root') and hasattr(p.root, 'text')
-                    )
-                if hasattr(res, 'status') and hasattr(res.status, 'message'):
-                    msg = res.status.message
-                    if msg and hasattr(msg, 'parts'):
-                        return " ".join(
-                            p.root.text for p in msg.parts
-                            if hasattr(p, 'root') and hasattr(p.root, 'text')
-                        )
+            root = response.root
+            if isinstance(root, SendMessageSuccessResponse):
+                result = root.result
+                if isinstance(result, Message):
+                    return _text_from_message(result)
+                if isinstance(result, Task) and result.status.message:
+                    return _text_from_message(result.status.message)
         except Exception:
             pass
         return str(response)
