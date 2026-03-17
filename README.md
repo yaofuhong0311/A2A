@@ -89,7 +89,7 @@ Streamlit UI (app.py)
 ### 1. 克隆项目
 
 ```bash
-git clone https://github.com/your-username/agent2agent.git
+git clone https://github.com/yaofuhong0311/A2A.git
 cd agent2agent
 ```
 
